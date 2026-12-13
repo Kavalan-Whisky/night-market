@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜市美食地圖｜台灣夜市必吃指南</title>
+<meta name="description" content="台灣 18 處夜市地圖：必吃小吃、甜點、飲料與伴手禮，依地區與類型篩選，查今晚有沒有開，收藏你的必吃清單。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#14101f;--panel:#211a33;--panel2:#2a2142;--ink:#fff7e8;--muted:#cbbfd8;--accent:#ffb340;--accent2:#ff5d73;--teal:#2dd4bf;--line:#3d3159;--radius:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 420px at 85% -80px,#4a235a 0,transparent 60%),radial-gradient(700px 380px at -10% 120px,#173a4a 0,transparent 55%),var(--bg);color:var(--ink);line-height:1.55}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px 40px}
+header{padding:38px 0 18px;text-align:center}
+.lanterns{font-size:1.5rem;letter-spacing:.55em}
+h1{margin:.15em 0 .1em;font-size:clamp(2rem,7vw,3.4rem);letter-spacing:.04em}
+h1 .glow{color:var(--accent);text-shadow:0 0 22px rgba(255,179,64,.55)}
+.sub{color:var(--muted);margin:0 auto;max-width:640px}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.stat{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.92rem}
+.stat b{color:var(--accent)}
+.controls{position:sticky;top:0;z-index:600;background:rgba(20,16,31,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:14px 0}
+.searchrow{display:flex;gap:10px;flex-wrap:wrap}
+#search{flex:1 1 220px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#171126;color:var(--ink);padding:0 14px;font-size:1rem}
+#search:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{min-height:48px;border:0;border-radius:12px;padding:0 18px;font-size:1rem;font-weight:700;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#2a1200}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.chiprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.chiprow .label{color:var(--muted);font-size:.9rem;min-width:3.2em}
+.chip{min-height:38px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer;font-size:.95rem}
+.chip[aria-pressed="true"]{background:var(--accent);color:#2a1200;border-color:var(--accent);font-weight:700}
+#random-result{display:none;margin:14px 0;padding:18px;border-radius:var(--radius);background:linear-gradient(135deg,#3a1c4d,#173a4a);border:1px solid var(--accent);text-align:center;font-size:1.08rem}
+#random-result.show{display:block}
+#random-result .big{font-size:1.45rem;font-weight:800;color:var(--accent)}
+#map{height:340px;border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;background:var(--panel);z-index:1}
+.map-fallback{height:100%;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+.map-note{color:var(--muted);font-size:.88rem;margin:8px 2px 0}
+h2{margin:28px 0 10px;font-size:1.35rem}
+#result-count{color:var(--muted);font-weight:400;font-size:.95rem}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.card h3{margin:0;font-size:1.18rem}
+.card .meta{color:var(--muted);font-size:.92rem;margin:4px 0}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.82rem;font-weight:700;vertical-align:2px;margin-left:6px}
+.badge.open{background:rgba(45,212,191,.18);color:var(--teal);border:1px solid var(--teal)}
+.badge.closed{background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--line)}
+.stars{color:var(--accent);letter-spacing:.12em}
+.stars .off{color:#5a4d75}
+.pop-note{color:var(--muted);font-size:.8rem}
+.items{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.item{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.045);border:1px solid transparent;border-radius:12px;padding:8px 10px}
+.item.highlight{border-color:var(--accent);background:rgba(255,179,64,.16)}
+.item .name{font-weight:650;flex:1}
+.tag{font-size:.76rem;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.小吃{color:#ffb340}.tag.甜點{color:#ff9ec4}.tag.飲料{color:#7dd3fc}.tag.伴手禮{color:#a7f3d0}
+.price{color:var(--muted);font-size:.86rem;white-space:nowrap}
+.add{min-width:38px;min-height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--accent);font-size:1.05rem;cursor:pointer}
+.add[aria-pressed="true"]{background:var(--accent);color:#2a1200;border-color:var(--accent)}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:36px 10px;border:1px dashed var(--line);border-radius:var(--radius)}
+#wishlist{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+#wishlist ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+#wishlist li{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.045);border-radius:12px;padding:8px 10px}
+#wishlist .grow{flex:1}#wishlist .where{color:var(--muted);font-size:.88rem}
+.remove{min-width:38px;min-height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--accent2);cursor:pointer}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:.9rem}
+.leaflet-popup-content{font-family:inherit}
+@media(max-width:520px){#map{height:280px}.item{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="lanterns" aria-hidden="true">🏮🏮🏮</div>
+  <h1>夜市<span class="glow">美食地圖</span></h1>
+  <p class="sub">從士林到墾丁、基隆到花蓮 — 18 處台灣夜市的必吃清單，找臭豆腐、查今晚有沒有開，抽一家說走就走。</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<section class="controls" aria-label="搜尋與篩選">
+  <div class="searchrow">
+    <input id="search" type="search" placeholder="搜尋美食或夜市，例如：臭豆腐、雞排、逢甲…" aria-label="搜尋美食或夜市">
+    <button class="btn" id="random-btn" type="button">🎲 今晚吃什麼？</button>
+  </div>
+  <div class="chiprow" id="region-chips"><span class="label">地區</span></div>
+  <div class="chiprow" id="type-chips"><span class="label">類型</span></div>
+  <div class="chiprow">
+    <span class="label">今晚</span>
+    <button class="chip" id="open-only" type="button" aria-pressed="false">🌙 只看今晚有開</button>
+    <button class="chip" id="reset" type="button">↺ 清除篩選</button>
+  </div>
+</section>
+
+<div id="random-result" role="status" aria-live="polite"></div>
+
+<div id="map" aria-label="夜市地圖"></div>
+<p class="map-note">地圖圖磚 © OpenStreetMap contributors。點夜市卡片可飛到地圖位置；地圖載入失敗時，下方清單仍可正常使用。</p>
+
+<h2>夜市清單 <span id="result-count"></span></h2>
+<main class="grid" id="cards"></main>
+
+<h2>❤️ 我的必吃清單 <span id="wishlist-count"></span></h2>
+<section id="wishlist" aria-label="我的必吃清單">
+  <div id="wishlist-body"></div>
+  <button class="btn ghost" id="clear-wishlist" type="button">清空清單</button>
+</section>
+
+<footer>
+  <p><strong>免責聲明：</strong>本站為非營利、僅供教育與資訊用途。夜市營業時間、營業日、攤位與價格皆為約略整理，實際以現場為準，可能因天候、節慶或攤商調整而變動；「人氣指數」為主觀推薦，並非官方評鑑或排名。出發前建議再確認最新資訊。</p>
+  <p>地圖資料 © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors（ODbL）；地圖函式庫 Leaflet。必吃清單只儲存在你的瀏覽器（localStorage），不會上傳。</p>
+</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+"use strict";
+var TYPES=["小吃","甜點","飲料","伴手禮"];
+var REGIONS=["北","中","南","東"];
+var DAILY=[0,1,2,3,4,5,6];
+// days: 0=週日 … 6=週六；hours 為約略營業時間；pop 人氣指數 1-5（主觀推薦）
+var MARKETS=[
+{id:"shilin",name:"士林夜市",city:"台北市",region:"北",lat:25.0879,lng:121.5242,days:DAILY,hours:"16:00–00:00",pop:5,items:[
+ {name:"豪大大雞排",type:"小吃",price:[90,110]},{name:"士林大香腸",type:"小吃",price:[40,60]},
+ {name:"臭豆腐",type:"小吃",price:[60,80]},{name:"青蛙下蛋（愛玉檸檬）",type:"飲料",price:[50,70]},
+ {name:"辛發亭雪片冰",type:"甜點",price:[80,120]}]},
+{id:"raohe",name:"饒河街觀光夜市",city:"台北市",region:"北",lat:25.0509,lng:121.5773,days:DAILY,hours:"17:00–23:00",pop:5,items:[
+ {name:"福州世祖胡椒餅",type:"小吃",price:[60,60]},{name:"陳董藥燉排骨",type:"小吃",price:[90,110]},
+ {name:"冰火湯圓",type:"甜點",price:[80,100]},{name:"木瓜牛奶",type:"飲料",price:[60,80]}]},
+{id:"ningxia",name:"寧夏夜市",city:"台北市",region:"北",lat:25.0561,lng:121.5153,days:DAILY,hours:"17:00–00:00",pop:5,items:[
+ {name:"劉芋仔蛋黃芋餅",type:"小吃",price:[35,55]},{name:"圓環邊蚵仔煎",type:"小吃",price:[80,90]},
+ {name:"豆花莊豆花",type:"甜點",price:[50,70]},{name:"現榨甘蔗汁",type:"飲料",price:[50,70]}]},
+{id:"tonghua",name:"通化街臨江夜市",city:"台北市",region:"北",lat:25.0303,lng:121.5545,days:DAILY,hours:"18:00–00:00",pop:4,items:[
+ {name:"梁記滷味",type:"小吃",price:[60,150]},{name:"紅花鹽水雞",type:"小吃",price:[100,180]},
+ {name:"御品元冰火湯圓",type:"甜點",price:[80,90]},{name:"青草茶",type:"飲料",price:[40,60]}]},
+{id:"shida",name:"師大夜市",city:"台北市",region:"北",lat:25.0246,lng:121.5285,days:DAILY,hours:"17:00–00:00",pop:3,items:[
+ {name:"師園鹽酥雞",type:"小吃",price:[60,120]},{name:"許記生煎包",type:"小吃",price:[15,60]},
+ {name:"燈籠滷味",type:"小吃",price:[60,150]},{name:"珍珠奶茶",type:"飲料",price:[50,75]}]},
+{id:"keelung",name:"基隆廟口夜市",city:"基隆市",region:"北",lat:25.1284,lng:121.7436,days:DAILY,hours:"16:00–00:00",pop:5,items:[
+ {name:"天一香滷肉飯",type:"小吃",price:[25,50]},{name:"營養三明治",type:"小吃",price:[60,70]},
+ {name:"鼎邊趖",type:"小吃",price:[60,80]},{name:"泡泡冰",type:"甜點",price:[50,65]},
+ {name:"李鵠餅店鳳梨酥",type:"伴手禮",price:[200,400]}]},
+{id:"zhongyuan",name:"中原夜市",city:"桃園市中壢區",region:"北",lat:24.9570,lng:121.2410,days:DAILY,hours:"17:00–00:00",pop:4,items:[
+ {name:"御冠園鮮肉湯包",type:"小吃",price:[70,90]},{name:"包好甲蔥燒包",type:"小吃",price:[35,45]},
+ {name:"日寶蔥油餅",type:"小吃",price:[40,60]},{name:"紅豆餅",type:"甜點",price:[15,25]}]},
+{id:"fengjia",name:"逢甲夜市",city:"台中市",region:"中",lat:24.1787,lng:120.6465,days:DAILY,hours:"16:00–01:00",pop:5,items:[
+ {name:"明倫蛋餅",type:"小吃",price:[45,65]},{name:"官芝霖大腸包小腸",type:"小吃",price:[60,70]},
+ {name:"黃金右腿烤雞腿",type:"小吃",price:[80,100]},{name:"臭豆腐",type:"小吃",price:[50,70]},
+ {name:"甘蔗青茶",type:"飲料",price:[45,60]}]},
+{id:"yizhong",name:"一中街夜市",city:"台中市",region:"中",lat:24.1489,lng:120.6846,days:DAILY,hours:"11:00–22:00",pop:4,items:[
+ {name:"一中豪大雞排",type:"小吃",price:[80,100]},{name:"21臭豆腐",type:"小吃",price:[50,70]},
+ {name:"胖子雞丁",type:"小吃",price:[60,100]},{name:"豐仁冰",type:"甜點",price:[45,60]}]},
+{id:"hanxi",name:"旱溪夜市",city:"台中市",region:"中",lat:24.1410,lng:120.7160,days:[2,4,5,6],hours:"17:00–00:00",pop:4,items:[
+ {name:"方臉師傅豆干",type:"小吃",price:[60,100]},{name:"臭豆腐",type:"小吃",price:[50,70]},
+ {name:"烤玉米",type:"小吃",price:[60,90]},{name:"鳳梨冰",type:"飲料",price:[40,60]}]},
+{id:"chiayi",name:"嘉義文化路夜市",city:"嘉義市",region:"南",lat:23.4800,lng:120.4490,days:DAILY,hours:"17:00–00:00",pop:4,items:[
+ {name:"噴水雞肉飯",type:"小吃",price:[50,80]},{name:"林聰明沙鍋魚頭",type:"小吃",price:[100,160]},
+ {name:"方櫃仔滷味",type:"小吃",price:[60,150]},{name:"阿娥豆花",type:"甜點",price:[35,55]}]},
+{id:"garden",name:"台南花園夜市",city:"台南市",region:"南",lat:23.0100,lng:120.1990,days:[4,6,0],hours:"17:00–00:00",pop:5,items:[
+ {name:"統大碳烤香雞排",type:"小吃",price:[70,90]},{name:"二師兄滷味",type:"小吃",price:[60,150]},
+ {name:"臭豆腐",type:"小吃",price:[50,70]},{name:"旗魚黑輪",type:"小吃",price:[15,30]},
+ {name:"現榨甘蔗汁",type:"飲料",price:[40,60]}]},
+{id:"dadong",name:"大東夜市",city:"台南市",region:"南",lat:22.9820,lng:120.2170,days:[1,2,5],hours:"17:00–00:00",pop:4,items:[
+ {name:"延記臭豆腐",type:"小吃",price:[50,70]},{name:"二師兄滷味",type:"小吃",price:[60,150]},
+ {name:"雞蛋糕",type:"甜點",price:[40,60]},{name:"青草茶",type:"飲料",price:[30,50]}]},
+{id:"liuhe",name:"高雄六合夜市",city:"高雄市",region:"南",lat:22.6320,lng:120.3000,days:DAILY,hours:"17:00–00:00",pop:4,items:[
+ {name:"烤肉之家烤肉飯",type:"小吃",price:[60,90]},{name:"海產粥",type:"小吃",price:[100,150]},
+ {name:"臭豆腐",type:"小吃",price:[50,70]},{name:"鄭老牌木瓜牛奶",type:"飲料",price:[60,80]},
+ {name:"愛玉冰",type:"甜點",price:[40,60]}]},
+{id:"ruifeng",name:"瑞豐夜市",city:"高雄市",region:"南",lat:22.6660,lng:120.2990,days:[2,4,5,6,0],hours:"17:00–00:00",pop:5,items:[
+ {name:"萬國牛排",type:"小吃",price:[150,220]},{name:"天使雞排",type:"小吃",price:[80,100]},
+ {name:"臭豆腐",type:"小吃",price:[50,70]},{name:"檸檬愛玉",type:"飲料",price:[40,60]},
+ {name:"糖葫蘆",type:"甜點",price:[40,60]}]},
+{id:"kenting",name:"墾丁大街夜市",city:"屏東縣恆春鎮",region:"南",lat:21.9450,lng:120.7980,days:DAILY,hours:"18:00–00:00",pop:4,items:[
+ {name:"吳師傅滷味",type:"小吃",price:[60,150]},{name:"臭豆腐",type:"小吃",price:[50,80]},
+ {name:"烤魷魚",type:"小吃",price:[80,120]},{name:"椰子汁",type:"飲料",price:[50,80]},
+ {name:"綠豆蒜",type:"甜點",price:[40,60]}]},
+{id:"dongdamen",name:"花蓮東大門夜市",city:"花蓮縣花蓮市",region:"東",lat:23.9730,lng:121.6110,days:DAILY,hours:"17:30–23:30",pop:5,items:[
+ {name:"蔣家棺材板",type:"小吃",price:[50,70]},{name:"林記燒番麥",type:"小吃",price:[60,90]},
+ {name:"臭豆腐",type:"小吃",price:[50,70]},{name:"妙不可言果汁",type:"飲料",price:[50,80]},
+ {name:"曾記麻糬",type:"伴手禮",price:[100,250]}]},
+{id:"luodong",name:"羅東夜市",city:"宜蘭縣羅東鎮",region:"東",lat:24.6770,lng:121.7660,days:DAILY,hours:"15:00–00:00",pop:5,items:[
+ {name:"阿灶伯當歸羊肉湯",type:"小吃",price:[80,100]},{name:"卜肉",type:"小吃",price:[60,100]},
+ {name:"三星蔥多餅",type:"小吃",price:[35,50]},{name:"包心粉圓",type:"甜點",price:[50,70]},
+ {name:"三星蔥餅伴手禮盒",type:"伴手禮",price:[150,300]}]}
+];
+
+var LS_KEY="night-market-wishlist-v1";
+var state={region:"全部",type:"全部",query:"",openOnly:false};
+var map=null,markers={};
+
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function weekdayOf(w){return (typeof w==="number")?w:new Date().getDay();}
+function isOpenTonight(market,weekday){return market.days.indexOf(weekdayOf(weekday))!==-1;}
+function openTonight(weekday){return MARKETS.filter(function(m){return isOpenTonight(m,weekday);});}
+var DAY_NAMES=["日","一","二","三","四","五","六"];
+function daysLabel(m){
+  if(m.days.length===7)return "每日營業";
+  var sorted=m.days.slice().sort(function(a,b){return ((a+6)%7)-((b+6)%7);});
+  return "週"+sorted.map(function(d){return DAY_NAMES[d];}).join("、")+"營業";
+}
+function priceLabel(p){return p[0]===p[1]?("NT$"+p[0]):("NT$"+p[0]+"–"+p[1]);}
+function itemMatchesQuery(item,q){return item.name.indexOf(q)!==-1||item.type.indexOf(q)!==-1;}
+function marketMatchesQuery(m,q){
+  if(!q)return true;
+  if(m.name.indexOf(q)!==-1||m.city.indexOf(q)!==-1||m.region.indexOf(q)!==-1)return true;
+  return m.items.some(function(it){return itemMatchesQuery(it,q);});
+}
+function filterMarkets(opts){
+  opts=opts||{};
+  var region=opts.region||"全部",type=opts.type||"全部",q=(opts.query||"").trim();
+  return MARKETS.filter(function(m){
+    if(region!=="全部"&&m.region!==region)return false;
+    if(type!=="全部"&&!m.items.some(function(it){return it.type===type;}))return false;
+    if(opts.openOnly&&!isOpenTonight(m,opts.weekday))return false;
+    return marketMatchesQuery(m,q);
+  });
+}
+function searchMarkets(q){return filterMarkets({query:q});}
+function findMarket(id){for(var i=0;i<MARKETS.length;i++)if(MARKETS[i].id===id)return MARKETS[i];return null;}
+
+/* ---- wishlist (localStorage) ---- */
+function loadWishlist(){
+  try{var raw=window.localStorage.getItem(LS_KEY);var arr=raw?JSON.parse(raw):[];
+    return Array.isArray(arr)?arr.filter(function(e){var m=e&&findMarket(e.marketId);
+      return m&&m.items.some(function(it){return it.name===e.itemName;});}):[];
+  }catch(e){return[];}
+}
+var wishlist=loadWishlist();
+function saveWishlist(){try{window.localStorage.setItem(LS_KEY,JSON.stringify(wishlist));}catch(e){}}
+function inWishlist(marketId,itemName){return wishlist.some(function(e){return e.marketId===marketId&&e.itemName===itemName;});}
+function addToWishlist(marketId,itemName){
+  var m=findMarket(marketId);
+  if(!m||!m.items.some(function(it){return it.name===itemName;}))return false;
+  if(!inWishlist(marketId,itemName)){wishlist.push({marketId:marketId,itemName:itemName});saveWishlist();}
+  renderWishlist();renderCards();return true;
+}
+function removeFromWishlist(marketId,itemName){
+  var before=wishlist.length;
+  wishlist=wishlist.filter(function(e){return !(e.marketId===marketId&&e.itemName===itemName);});
+  if(wishlist.length!==before)saveWishlist();
+  renderWishlist();renderCards();return wishlist.length!==before;
+}
+function toggleWishlist(marketId,itemName){
+  return inWishlist(marketId,itemName)?removeFromWishlist(marketId,itemName):addToWishlist(marketId,itemName);
+}
+function clearWishlist(){wishlist=[];saveWishlist();renderWishlist();renderCards();}
+function getWishlist(){return wishlist.slice();}
+
+/* ---- random ---- */
+function randomPick(rng,weekday){
+  rng=(typeof rng==="function")?rng:Math.random;
+  var pool=openTonight(weekday);
+  if(!pool.length)pool=MARKETS;
+  var market=pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))];
+  var item=market.items[Math.min(market.items.length-1,Math.floor(rng()*market.items.length))];
+  return {market:market,item:item};
+}
+
+/* ---- rendering ---- */
+function stars(pop){
+  var s="";for(var i=1;i<=5;i++)s+='<span class="'+(i<=pop?"":"off")+'">★</span>';
+  return '<span class="stars" aria-label="人氣指數 '+pop+' 分（滿分 5，主觀推薦）">'+s+"</span>";
+}
+function isHighlighted(item){
+  var q=state.query.trim();
+  if(q&&itemMatchesQuery(item,q))return true;
+  if(state.type!=="全部"&&item.type===state.type)return true;
+  return false;
+}
+function renderCards(){
+  var list=filterMarkets(state);
+  var box=document.getElementById("cards");
+  document.getElementById("result-count").textContent="（"+list.length+" / "+MARKETS.length+" 處）";
+  if(!list.length){
+    box.innerHTML='<div class="empty">找不到符合的夜市 😢<br>換個關鍵字，或清除篩選再試試。</div>';
+    return list;
+  }
+  box.innerHTML=list.map(function(m){
+    var open=isOpenTonight(m);
+    var items=m.items.map(function(it){
+      var saved=inWishlist(m.id,it.name);
+      return '<li class="item'+(isHighlighted(it)?" highlight":"")+'">'
+        +'<span class="name">'+esc(it.name)+'</span>'
+        +'<span class="tag '+esc(it.type)+'">'+esc(it.type)+'</span>'
+        +'<span class="price">'+priceLabel(it.price)+'</span>'
+        +'<button class="add" type="button" data-add="'+esc(m.id)+'" data-item="'+esc(it.name)+'" aria-pressed="'+saved+'" aria-label="'+(saved?"從必吃清單移除":"加入必吃清單")+"："+esc(it.name)+'">'+(saved?"♥":"＋")+"</button></li>";
+    }).join("");
+    return '<article class="card" data-market="'+esc(m.id)+'" tabindex="0">'
+      +"<h3>"+esc(m.name)
+      +(open?'<span class="badge open">🌙 今晚有開</span>':'<span class="badge closed">今晚休息</span>')+"</h3>"
+      +'<p class="meta">📍 '+esc(m.city)+"（"+esc(m.region)+"部）・🕐 "+esc(daysLabel(m))+" "+esc(m.hours)+"</p>"
+      +"<p class=\"meta\">"+stars(m.pop)+' <span class="pop-note">人氣指數 '+m.pop+"/5・主觀推薦</span></p>"
+      +'<ul class="items">'+items+"</ul></article>";
+  }).join("");
+  return list;
+}
+function renderWishlist(){
+  var body=document.getElementById("wishlist-body");
+  document.getElementById("wishlist-count").textContent="（"+wishlist.length+" 樣）";
+  document.getElementById("clear-wishlist").style.display=wishlist.length?"":"none";
+  if(!wishlist.length){
+    body.innerHTML='<p style="color:var(--muted);margin:4px 0">還沒有收藏。點必吃項目旁的「＋」，把想吃的先存起來，逛夜市照著吃！</p>';
+    return;
+  }
+  body.innerHTML="<ul>"+wishlist.map(function(e){
+    var m=findMarket(e.marketId);
+    var it=m.items.filter(function(x){return x.name===e.itemName;})[0];
+    return "<li><span class=\"grow\"><strong>"+esc(e.itemName)+"</strong> "
+      +'<span class="tag '+esc(it.type)+'">'+esc(it.type)+'</span> <span class="price">'+priceLabel(it.price)+"</span><br>"
+      +'<span class="where">📍 '+esc(m.name)+"・"+esc(m.city)+(isOpenTonight(m)?"・🌙 今晚有開":"・今晚休息")+"</span></span>"
+      +'<button class="remove" type="button" data-remove="'+esc(e.marketId)+'" data-item="'+esc(e.itemName)+'" aria-label="移除 '+esc(e.itemName)+'">✕</button></li>';
+  }).join("")+"</ul>";
+}
+function renderStats(){
+  var totalItems=MARKETS.reduce(function(n,m){return n+m.items.length;},0);
+  document.getElementById("stats").innerHTML=
+    '<span class="stat">🏮 <b>'+MARKETS.length+"</b> 處夜市</span>"
+    +'<span class="stat">🍢 <b>'+totalItems+"</b> 樣必吃</span>"
+    +'<span class="stat">🌙 今晚有開 <b>'+openTonight().length+"</b> 處</span>"
+    +'<span class="stat">❤️ 必吃清單 <b id="stat-wishlist">'+wishlist.length+"</b> 樣</span>";
+}
+function syncStatsWishlist(){var el=document.getElementById("stat-wishlist");if(el)el.textContent=wishlist.length;}
+
+/* ---- map (Leaflet optional) ---- */
+function initMap(){
+  var el=document.getElementById("map");
+  if(typeof window.L==="undefined"||!window.L||typeof window.L.map!=="function"){
+    el.innerHTML='<div class="map-fallback"><div style="font-size:2rem">🗺️</div>'
+      +"<div>地圖載入失敗（可能是網路或 CDN 問題）</div>"
+      +"<div>沒關係，下方夜市清單、搜尋與篩選都可正常使用。</div></div>";
+    return false;
+  }
+  try{
+    map=window.L.map("map",{scrollWheelZoom:false}).setView([23.8,121.0],7);
+    window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    MARKETS.forEach(function(m){
+      var marker=window.L.marker([m.lat,m.lng]).addTo(map);
+      marker.bindPopup("<strong>"+esc(m.name)+"</strong><br>"+esc(m.city)+"・"+esc(daysLabel(m))+" "+esc(m.hours)
+        +"<br>必吃："+m.items.slice(0,3).map(function(it){return esc(it.name);}).join("、")
+        +(isOpenTonight(m)?"<br>🌙 今晚有開":"<br>今晚休息"));
+      markers[m.id]=marker;
+    });
+    return true;
+  }catch(e){
+    map=null;
+    el.innerHTML='<div class="map-fallback"><div style="font-size:2rem">🗺️</div><div>地圖初始化失敗，下方清單仍可正常使用。</div></div>';
+    return false;
+  }
+}
+function flyToMarket(id){
+  var m=findMarket(id);if(!m)return false;
+  if(map&&typeof map.flyTo==="function"){
+    map.flyTo([m.lat,m.lng],14);
+    if(markers[id]&&markers[id].openPopup)setTimeout(function(){markers[id].openPopup();},600);
+    var el=document.getElementById("map");
+    if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"center"});
+    return true;
+  }
+  return false;
+}
+
+/* ---- controls ---- */
+function buildChips(containerId,values,key){
+  var box=document.getElementById(containerId);
+  values.forEach(function(v){
+    var b=document.createElement("button");
+    b.type="button";b.className="chip";b.textContent=(key==="region"&&v!=="全部")?v+"部":v;
+    b.setAttribute("data-value",v);
+    b.setAttribute("aria-pressed",state[key]===v?"true":"false");
+    b.addEventListener("click",function(){
+      state[key]=v;
+      Array.prototype.forEach.call(box.querySelectorAll(".chip"),function(c){
+        c.setAttribute("aria-pressed",c.getAttribute("data-value")===v?"true":"false");});
+      renderCards();
+    });
+    box.appendChild(b);
+  });
+}
+function resetFilters(){
+  state={region:"全部",type:"全部",query:"",openOnly:false};
+  document.getElementById("search").value="";
+  document.getElementById("open-only").setAttribute("aria-pressed","false");
+  ["region-chips","type-chips"].forEach(function(id){
+    Array.prototype.forEach.call(document.querySelectorAll("#"+id+" .chip"),function(c){
+      c.setAttribute("aria-pressed",c.getAttribute("data-value")==="全部"?"true":"false");});
+  });
+  renderCards();
+}
+function showRandom(){
+  var pick=randomPick();
+  var box=document.getElementById("random-result");
+  box.innerHTML="🎲 今晚就去 <span class=\"big\">"+esc(pick.market.name)+"</span>（"+esc(pick.market.city)+"）<br>"
+    +"必吃 <span class=\"big\">"+esc(pick.item.name)+"</span> ・ "+esc(pick.item.type)+" ・ "+priceLabel(pick.item.price)
+    +"<br><small>"+esc(daysLabel(pick.market))+" "+esc(pick.market.hours)+(isOpenTonight(pick.market)?"・🌙 今晚有開":"")+"</small>"
+    +'<br><button class="btn" id="random-again" type="button" style="margin-top:10px">再抽一次</button> '
+    +'<button class="btn ghost" id="random-add" type="button" style="margin-top:10px">♥ 加入必吃清單</button>';
+  box.className="show";
+  document.getElementById("random-again").addEventListener("click",showRandom);
+  document.getElementById("random-add").addEventListener("click",function(){
+    addToWishlist(pick.market.id,pick.item.name);syncStatsWishlist();});
+  flyToMarket(pick.market.id);
+  return pick;
+}
+
+function init(){
+  buildChips("region-chips",["全部"].concat(REGIONS),"region");
+  buildChips("type-chips",["全部"].concat(TYPES),"type");
+  document.getElementById("search").addEventListener("input",function(e){
+    state.query=e.target.value;renderCards();});
+  document.getElementById("open-only").addEventListener("click",function(e){
+    state.openOnly=!state.openOnly;
+    e.currentTarget.setAttribute("aria-pressed",state.openOnly?"true":"false");renderCards();});
+  document.getElementById("reset").addEventListener("click",resetFilters);
+  document.getElementById("random-btn").addEventListener("click",showRandom);
+  document.getElementById("clear-wishlist").addEventListener("click",function(){clearWishlist();syncStatsWishlist();});
+  document.getElementById("cards").addEventListener("click",function(e){
+    var add=e.target.closest?e.target.closest("[data-add]"):null;
+    if(add){toggleWishlist(add.getAttribute("data-add"),add.getAttribute("data-item"));syncStatsWishlist();return;}
+    var card=e.target.closest?e.target.closest("[data-market]"):null;
+    if(card)flyToMarket(card.getAttribute("data-market"));
+  });
+  document.getElementById("wishlist").addEventListener("click",function(e){
+    var rm=e.target.closest?e.target.closest("[data-remove]"):null;
+    if(rm){removeFromWishlist(rm.getAttribute("data-remove"),rm.getAttribute("data-item"));syncStatsWishlist();}
+  });
+  renderStats();renderCards();renderWishlist();initMap();
+}
+init();
+
+window.__app={
+  MARKETS:MARKETS,markets:MARKETS,TYPES:TYPES,REGIONS:REGIONS,LS_KEY:LS_KEY,
+  filterMarkets:filterMarkets,searchMarkets:searchMarkets,
+  isOpenTonight:isOpenTonight,openTonight:openTonight,daysLabel:daysLabel,
+  addToWishlist:addToWishlist,removeFromWishlist:removeFromWishlist,
+  toggleWishlist:toggleWishlist,clearWishlist:clearWishlist,
+  getWishlist:getWishlist,inWishlist:inWishlist,
+  randomPick:randomPick,renderCards:renderCards,renderWishlist:renderWishlist,
+  flyToMarket:flyToMarket,initMap:initMap,resetFilters:resetFilters,
+  getState:function(){return state;},hasMap:function(){return !!map;}
+};
+})();
+</script>
+</body>
+</html>
